@@ -17,10 +17,16 @@
         private System.Windows.Forms.Panel pnlChartCanvas;
         private System.Windows.Forms.Label lblFilter;
         private System.Windows.Forms.ComboBox cmbEmployees;
+        private System.Windows.Forms.Label lblStatusFilter;
+        private System.Windows.Forms.ComboBox cmbStatusFilter;
+        private System.Windows.Forms.Label lblSearch;
+        private System.Windows.Forms.TextBox txtSearch;
+        private System.Windows.Forms.Button btnResetFilters;
         private System.Windows.Forms.Label lblLastRequestInfo;
         private System.Windows.Forms.Panel pnlSpacer;
         private System.Windows.Forms.Panel pnlTableBorder;
         private System.Windows.Forms.DataGridView dgvAdminRequests;
+        private System.Windows.Forms.DataGridViewTextBoxColumn colRequestId;
         private System.Windows.Forms.DataGridViewTextBoxColumn colStatus;
         private System.Windows.Forms.DataGridViewTextBoxColumn colEmployee;
         private System.Windows.Forms.DataGridViewTextBoxColumn colLeaveType;
@@ -43,6 +49,7 @@
             System.Windows.Forms.DataGridViewCellStyle headerStyle = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle rowStyle = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle altRowStyle = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dateStyle = new System.Windows.Forms.DataGridViewCellStyle();
 
             this.pnlSidebar = new System.Windows.Forms.Panel();
             this.btnLogout = new System.Windows.Forms.Button();
@@ -53,6 +60,7 @@
             this.pnlContent = new System.Windows.Forms.Panel();
             this.pnlTableBorder = new System.Windows.Forms.Panel();
             this.dgvAdminRequests = new System.Windows.Forms.DataGridView();
+            this.colRequestId = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.colStatus = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.colEmployee = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.colLeaveType = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -63,6 +71,11 @@
             this.pnlFilterCard = new System.Windows.Forms.Panel();
             this.pnlChartCanvas = new System.Windows.Forms.Panel();
             this.lblLastRequestInfo = new System.Windows.Forms.Label();
+            this.btnResetFilters = new System.Windows.Forms.Button();
+            this.txtSearch = new System.Windows.Forms.TextBox();
+            this.lblSearch = new System.Windows.Forms.Label();
+            this.cmbStatusFilter = new System.Windows.Forms.ComboBox();
+            this.lblStatusFilter = new System.Windows.Forms.Label();
             this.cmbEmployees = new System.Windows.Forms.ComboBox();
             this.lblFilter = new System.Windows.Forms.Label();
             this.lblHeader = new System.Windows.Forms.Label();
@@ -87,7 +100,7 @@
             this.pnlSidebar.Dock = System.Windows.Forms.DockStyle.Left;
             this.pnlSidebar.Location = new System.Drawing.Point(0, 0);
             this.pnlSidebar.Name = "pnlSidebar";
-            this.pnlSidebar.Size = new System.Drawing.Size(220, 620);
+            this.pnlSidebar.Size = new System.Drawing.Size(220, 640);
             this.pnlSidebar.TabIndex = 0;
             this.pnlSidebar.Paint += new System.Windows.Forms.PaintEventHandler(this.pnlSidebar_Paint);
 
@@ -154,7 +167,7 @@
             this.btnDelete.Name = "btnDelete";
             this.btnDelete.Size = new System.Drawing.Size(220, 48);
             this.btnDelete.TabIndex = 3;
-            this.btnDelete.Text = "Delete Record";
+            this.btnDelete.Text = "Delete Request";
             this.btnDelete.UseVisualStyleBackColor = false;
             this.btnDelete.Click += new System.EventHandler(this.btnDelete_Click);
 
@@ -168,7 +181,7 @@
             this.btnLogout.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnLogout.Font = new System.Drawing.Font("Segoe UI Semibold", 10.5F, System.Drawing.FontStyle.Bold);
             this.btnLogout.ForeColor = System.Drawing.Color.White;
-            this.btnLogout.Location = new System.Drawing.Point(0, 570);
+            this.btnLogout.Location = new System.Drawing.Point(0, 590);
             this.btnLogout.Name = "btnLogout";
             this.btnLogout.Size = new System.Drawing.Size(220, 50);
             this.btnLogout.TabIndex = 4;
@@ -188,7 +201,7 @@
             this.pnlContent.Location = new System.Drawing.Point(220, 0);
             this.pnlContent.Name = "pnlContent";
             this.pnlContent.Padding = new System.Windows.Forms.Padding(30);
-            this.pnlContent.Size = new System.Drawing.Size(740, 620);
+            this.pnlContent.Size = new System.Drawing.Size(780, 640);
             this.pnlContent.TabIndex = 1;
 
             // 
@@ -199,7 +212,7 @@
             this.lblHeader.ForeColor = System.Drawing.Color.FromArgb(15, 23, 42);
             this.lblHeader.Location = new System.Drawing.Point(30, 30);
             this.lblHeader.Name = "lblHeader";
-            this.lblHeader.Size = new System.Drawing.Size(680, 46);
+            this.lblHeader.Size = new System.Drawing.Size(720, 44);
             this.lblHeader.TabIndex = 0;
             this.lblHeader.Text = "Employee Leave Requests & History";
             this.lblHeader.UseMnemonic = false;
@@ -210,10 +223,10 @@
             this.pnlFilterBorder.BackColor = System.Drawing.Color.FromArgb(226, 232, 240);
             this.pnlFilterBorder.Controls.Add(this.pnlFilterCard);
             this.pnlFilterBorder.Dock = System.Windows.Forms.DockStyle.Top;
-            this.pnlFilterBorder.Location = new System.Drawing.Point(30, 76);
+            this.pnlFilterBorder.Location = new System.Drawing.Point(30, 74);
             this.pnlFilterBorder.Name = "pnlFilterBorder";
             this.pnlFilterBorder.Padding = new System.Windows.Forms.Padding(1);
-            this.pnlFilterBorder.Size = new System.Drawing.Size(680, 132);
+            this.pnlFilterBorder.Size = new System.Drawing.Size(720, 152);
             this.pnlFilterBorder.TabIndex = 1;
 
             // 
@@ -222,69 +235,141 @@
             this.pnlFilterCard.BackColor = System.Drawing.Color.White;
             this.pnlFilterCard.Controls.Add(this.pnlChartCanvas);
             this.pnlFilterCard.Controls.Add(this.lblLastRequestInfo);
+            this.pnlFilterCard.Controls.Add(this.btnResetFilters);
+            this.pnlFilterCard.Controls.Add(this.txtSearch);
+            this.pnlFilterCard.Controls.Add(this.lblSearch);
+            this.pnlFilterCard.Controls.Add(this.cmbStatusFilter);
+            this.pnlFilterCard.Controls.Add(this.lblStatusFilter);
             this.pnlFilterCard.Controls.Add(this.cmbEmployees);
             this.pnlFilterCard.Controls.Add(this.lblFilter);
             this.pnlFilterCard.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlFilterCard.Location = new System.Drawing.Point(1, 1);
             this.pnlFilterCard.Name = "pnlFilterCard";
-            this.pnlFilterCard.Size = new System.Drawing.Size(678, 130);
+            this.pnlFilterCard.Size = new System.Drawing.Size(718, 150);
             this.pnlFilterCard.TabIndex = 0;
 
             // 
-            // pnlChartCanvas
+            // pnlChartCanvas (GDI+ Donut Chart & Legend)
             // 
             this.pnlChartCanvas.BackColor = System.Drawing.Color.White;
             this.pnlChartCanvas.Dock = System.Windows.Forms.DockStyle.Right;
-            this.pnlChartCanvas.Location = new System.Drawing.Point(418, 0);
+            this.pnlChartCanvas.Location = new System.Drawing.Point(463, 0);
             this.pnlChartCanvas.Name = "pnlChartCanvas";
-            this.pnlChartCanvas.Size = new System.Drawing.Size(260, 130);
-            this.pnlChartCanvas.TabIndex = 3;
+            this.pnlChartCanvas.Size = new System.Drawing.Size(255, 150);
+            this.pnlChartCanvas.TabIndex = 8;
             this.pnlChartCanvas.Paint += new System.Windows.Forms.PaintEventHandler(this.pnlChartCanvas_Paint);
 
             // 
             // lblFilter
             // 
             this.lblFilter.AutoSize = true;
-            this.lblFilter.Font = new System.Drawing.Font("Segoe UI Semibold", 10F, System.Drawing.FontStyle.Bold);
+            this.lblFilter.Font = new System.Drawing.Font("Segoe UI Semibold", 9.5F, System.Drawing.FontStyle.Bold);
             this.lblFilter.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
-            this.lblFilter.Location = new System.Drawing.Point(18, 18);
+            this.lblFilter.Location = new System.Drawing.Point(14, 16);
             this.lblFilter.Name = "lblFilter";
-            this.lblFilter.Size = new System.Drawing.Size(145, 23);
+            this.lblFilter.Size = new System.Drawing.Size(75, 21);
             this.lblFilter.TabIndex = 0;
-            this.lblFilter.Text = "Filter by Employee:";
+            this.lblFilter.Text = "Employee:";
 
             // 
             // cmbEmployees
             // 
             this.cmbEmployees.BackColor = System.Drawing.Color.FromArgb(248, 250, 252);
             this.cmbEmployees.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.cmbEmployees.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Regular);
+            this.cmbEmployees.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular);
             this.cmbEmployees.FormattingEnabled = true;
-            this.cmbEmployees.Location = new System.Drawing.Point(168, 14);
+            this.cmbEmployees.Location = new System.Drawing.Point(92, 13);
             this.cmbEmployees.Name = "cmbEmployees";
-            this.cmbEmployees.Size = new System.Drawing.Size(232, 31);
+            this.cmbEmployees.Size = new System.Drawing.Size(150, 29);
             this.cmbEmployees.TabIndex = 1;
-            this.cmbEmployees.SelectedIndexChanged += new System.EventHandler(this.cmbEmployees_SelectedIndexChanged);
+            this.cmbEmployees.SelectedIndexChanged += new System.EventHandler(this.FilterOrSearch_Changed);
+
+            // 
+            // lblStatusFilter
+            // 
+            this.lblStatusFilter.AutoSize = true;
+            this.lblStatusFilter.Font = new System.Drawing.Font("Segoe UI Semibold", 9.5F, System.Drawing.FontStyle.Bold);
+            this.lblStatusFilter.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
+            this.lblStatusFilter.Location = new System.Drawing.Point(250, 16);
+            this.lblStatusFilter.Name = "lblStatusFilter";
+            this.lblStatusFilter.Size = new System.Drawing.Size(54, 21);
+            this.lblStatusFilter.TabIndex = 2;
+            this.lblStatusFilter.Text = "Status:";
+
+            // 
+            // cmbStatusFilter
+            // 
+            this.cmbStatusFilter.BackColor = System.Drawing.Color.FromArgb(248, 250, 252);
+            this.cmbStatusFilter.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cmbStatusFilter.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular);
+            this.cmbStatusFilter.FormattingEnabled = true;
+            this.cmbStatusFilter.Location = new System.Drawing.Point(308, 13);
+            this.cmbStatusFilter.Name = "cmbStatusFilter";
+            this.cmbStatusFilter.Size = new System.Drawing.Size(140, 29);
+            this.cmbStatusFilter.TabIndex = 3;
+            this.cmbStatusFilter.SelectedIndexChanged += new System.EventHandler(this.FilterOrSearch_Changed);
+
+            // 
+            // lblSearch
+            // 
+            this.lblSearch.AutoSize = true;
+            this.lblSearch.Font = new System.Drawing.Font("Segoe UI Semibold", 9.5F, System.Drawing.FontStyle.Bold);
+            this.lblSearch.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
+            this.lblSearch.Location = new System.Drawing.Point(14, 54);
+            this.lblSearch.Name = "lblSearch";
+            this.lblSearch.Size = new System.Drawing.Size(58, 21);
+            this.lblSearch.TabIndex = 4;
+            this.lblSearch.Text = "Search:";
+
+            // 
+            // txtSearch
+            // 
+            this.txtSearch.BackColor = System.Drawing.Color.FromArgb(248, 250, 252);
+            this.txtSearch.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.txtSearch.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular);
+            this.txtSearch.Location = new System.Drawing.Point(92, 50);
+            this.txtSearch.Name = "txtSearch";
+            this.txtSearch.PlaceholderText = "Search employee, type, or status...";
+            this.txtSearch.Size = new System.Drawing.Size(270, 29);
+            this.txtSearch.TabIndex = 5;
+            this.txtSearch.TextChanged += new System.EventHandler(this.FilterOrSearch_Changed);
+
+            // 
+            // btnResetFilters
+            // 
+            this.btnResetFilters.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
+            this.btnResetFilters.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnResetFilters.FlatAppearance.BorderSize = 0;
+            this.btnResetFilters.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnResetFilters.Font = new System.Drawing.Font("Segoe UI Semibold", 9F, System.Drawing.FontStyle.Bold);
+            this.btnResetFilters.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
+            this.btnResetFilters.Location = new System.Drawing.Point(370, 50);
+            this.btnResetFilters.Name = "btnResetFilters";
+            this.btnResetFilters.Size = new System.Drawing.Size(78, 29);
+            this.btnResetFilters.TabIndex = 6;
+            this.btnResetFilters.Text = "Reset";
+            this.btnResetFilters.UseVisualStyleBackColor = false;
+            this.btnResetFilters.Click += new System.EventHandler(this.btnResetFilters_Click);
 
             // 
             // lblLastRequestInfo
             // 
-            this.lblLastRequestInfo.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Regular);
+            this.lblLastRequestInfo.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular);
             this.lblLastRequestInfo.ForeColor = System.Drawing.Color.FromArgb(79, 70, 229);
-            this.lblLastRequestInfo.Location = new System.Drawing.Point(18, 56);
+            this.lblLastRequestInfo.Location = new System.Drawing.Point(14, 90);
             this.lblLastRequestInfo.Name = "lblLastRequestInfo";
-            this.lblLastRequestInfo.Size = new System.Drawing.Size(385, 62);
-            this.lblLastRequestInfo.TabIndex = 2;
-            this.lblLastRequestInfo.Text = "Select an employee above to inspect their request history and last leave details.";
+            this.lblLastRequestInfo.Size = new System.Drawing.Size(436, 48);
+            this.lblLastRequestInfo.TabIndex = 7;
+            this.lblLastRequestInfo.Text = "Select an employee above to view remaining leave balance & last leave.";
 
             // 
             // pnlSpacer
             // 
             this.pnlSpacer.BackColor = System.Drawing.Color.FromArgb(248, 250, 252);
             this.pnlSpacer.Dock = System.Windows.Forms.DockStyle.Top;
-            this.pnlSpacer.Location = new System.Drawing.Point(30, 208);
+            this.pnlSpacer.Location = new System.Drawing.Point(30, 226);
             this.pnlSpacer.Name = "pnlSpacer";
-            this.pnlSpacer.Size = new System.Drawing.Size(680, 18);
+            this.pnlSpacer.Size = new System.Drawing.Size(720, 16);
             this.pnlSpacer.TabIndex = 2;
 
             // 
@@ -293,10 +378,10 @@
             this.pnlTableBorder.BackColor = System.Drawing.Color.FromArgb(226, 232, 240);
             this.pnlTableBorder.Controls.Add(this.dgvAdminRequests);
             this.pnlTableBorder.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pnlTableBorder.Location = new System.Drawing.Point(30, 226);
+            this.pnlTableBorder.Location = new System.Drawing.Point(30, 242);
             this.pnlTableBorder.Name = "pnlTableBorder";
             this.pnlTableBorder.Padding = new System.Windows.Forms.Padding(1);
-            this.pnlTableBorder.Size = new System.Drawing.Size(680, 364);
+            this.pnlTableBorder.Size = new System.Drawing.Size(720, 368);
             this.pnlTableBorder.TabIndex = 3;
 
             // 
@@ -316,7 +401,7 @@
             headerStyle.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
             headerStyle.Font = new System.Drawing.Font("Segoe UI Semibold", 9.5F, System.Drawing.FontStyle.Bold);
             headerStyle.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
-            headerStyle.Padding = new System.Windows.Forms.Padding(12, 0, 12, 0);
+            headerStyle.Padding = new System.Windows.Forms.Padding(10, 0, 10, 0);
             headerStyle.SelectionBackColor = System.Drawing.Color.FromArgb(241, 245, 249);
             headerStyle.SelectionForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
             headerStyle.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
@@ -325,6 +410,7 @@
             this.dgvAdminRequests.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
 
             this.dgvAdminRequests.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+                this.colRequestId,
                 this.colStatus,
                 this.colEmployee,
                 this.colLeaveType,
@@ -336,7 +422,7 @@
             rowStyle.BackColor = System.Drawing.Color.White;
             rowStyle.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Regular);
             rowStyle.ForeColor = System.Drawing.Color.FromArgb(30, 41, 59);
-            rowStyle.Padding = new System.Windows.Forms.Padding(12, 0, 12, 0);
+            rowStyle.Padding = new System.Windows.Forms.Padding(10, 0, 10, 0);
             rowStyle.SelectionBackColor = System.Drawing.Color.FromArgb(238, 242, 255);
             rowStyle.SelectionForeColor = System.Drawing.Color.FromArgb(30, 27, 75);
             rowStyle.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
@@ -355,49 +441,57 @@
             this.dgvAdminRequests.RowHeadersVisible = false;
             this.dgvAdminRequests.RowTemplate.Height = 46;
             this.dgvAdminRequests.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.dgvAdminRequests.Size = new System.Drawing.Size(678, 362);
+            this.dgvAdminRequests.Size = new System.Drawing.Size(718, 366);
             this.dgvAdminRequests.TabIndex = 0;
             this.dgvAdminRequests.CellFormatting += new System.Windows.Forms.DataGridViewCellFormattingEventHandler(this.dgvAdminRequests_CellFormatting);
 
             // 
-            // Columns
+            // Bound Columns
             // 
-            this.colStatus.FillWeight = 22F;
+            this.colRequestId.DataPropertyName = "RequestID";
+            this.colRequestId.FillWeight = 9F;
+            this.colRequestId.HeaderText = "ID";
+            this.colRequestId.Name = "colRequestId";
+            this.colRequestId.ReadOnly = true;
+
+            this.colStatus.DataPropertyName = "Status";
+            this.colStatus.FillWeight = 21F;
             this.colStatus.HeaderText = "STATUS";
             this.colStatus.Name = "colStatus";
             this.colStatus.ReadOnly = true;
-            this.colStatus.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
 
-            this.colEmployee.FillWeight = 20F;
+            this.colEmployee.DataPropertyName = "EmployeeName";
+            this.colEmployee.FillWeight = 18F;
             this.colEmployee.HeaderText = "EMPLOYEE";
             this.colEmployee.Name = "colEmployee";
             this.colEmployee.ReadOnly = true;
-            this.colEmployee.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
 
-            this.colLeaveType.FillWeight = 18F;
+            this.colLeaveType.DataPropertyName = "LeaveType";
+            this.colLeaveType.FillWeight = 17F;
             this.colLeaveType.HeaderText = "LEAVE TYPE";
             this.colLeaveType.Name = "colLeaveType";
             this.colLeaveType.ReadOnly = true;
-            this.colLeaveType.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
 
-            this.colDuration.FillWeight = 17F;
-            this.colDuration.HeaderText = "DURATION";
+            this.colDuration.DataPropertyName = "DurationDays";
+            this.colDuration.FillWeight = 14F;
+            this.colDuration.HeaderText = "DAYS";
             this.colDuration.Name = "colDuration";
             this.colDuration.ReadOnly = true;
-            this.colDuration.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
 
-            this.colDate.FillWeight = 23F;
+            dateStyle.Format = "MMM dd, yyyy";
+            this.colDate.DataPropertyName = "RequestDate";
+            this.colDate.DefaultCellStyle = dateStyle;
+            this.colDate.FillWeight = 21F;
             this.colDate.HeaderText = "SUBMITTED";
             this.colDate.Name = "colDate";
             this.colDate.ReadOnly = true;
-            this.colDate.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
 
             // 
             // AdminDashboard
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(960, 620);
+            this.ClientSize = new System.Drawing.Size(1000, 640);
             this.Controls.Add(this.pnlContent);
             this.Controls.Add(this.pnlSidebar);
             this.Name = "AdminDashboard";
@@ -409,8 +503,8 @@
             this.pnlTableBorder.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.dgvAdminRequests)).EndInit();
             this.pnlFilterBorder.ResumeLayout(false);
-            this.pnlFilterCard.ResumeLayout(false);
             this.pnlFilterCard.PerformLayout();
+            this.pnlFilterCard.ResumeLayout(false);
             this.ResumeLayout(false);
         }
 

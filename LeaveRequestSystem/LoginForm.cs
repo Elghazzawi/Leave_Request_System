@@ -9,18 +9,6 @@ namespace LeaveRequestSystem
         {
             InitializeComponent();
             this.FormClosed += (s, args) => Application.Exit();
-
-            try
-            {
-                DatabaseHelper.InitializeDatabase();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Database initialization error:\n{ex.Message}",
-                                "SQL Server Error",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Error);
-            }
         }
 
         private void btnLogin_Click(object sender, EventArgs e)
@@ -37,39 +25,29 @@ namespace LeaveRequestSystem
                 return;
             }
 
-            try
+            Employee? authenticatedUser = DatabaseHelper.AuthenticateUser(username, password);
+
+            if (authenticatedUser != null)
             {
-                Employee? authenticatedUser = DatabaseHelper.AuthenticateUser(username, password);
+                txtPassword.Clear();
 
-                if (authenticatedUser != null)
+                if (authenticatedUser.Role.Equals("Admin", StringComparison.OrdinalIgnoreCase))
                 {
-                    txtPassword.Clear();
-
-                    if (authenticatedUser.Role.Equals("Admin", StringComparison.OrdinalIgnoreCase))
-                    {
-                        AdminDashboard adminForm = new AdminDashboard();
-                        adminForm.Show();
-                    }
-                    else
-                    {
-                        MainDashboard dashboard = new MainDashboard(authenticatedUser);
-                        dashboard.Show();
-                    }
-
-                    this.Hide();
+                    AdminDashboard adminForm = new AdminDashboard();
+                    adminForm.Show();
                 }
                 else
                 {
-                    MessageBox.Show("Invalid username or password. Please try again.",
-                                    "Authentication Failed",
-                                    MessageBoxButtons.OK,
-                                    MessageBoxIcon.Error);
+                    MainDashboard dashboard = new MainDashboard(authenticatedUser);
+                    dashboard.Show();
                 }
+
+                this.Hide();
             }
-            catch (Exception ex)
+            else
             {
-                MessageBox.Show($"Database connection failed:\n{ex.Message}",
-                                "Database Error",
+                MessageBox.Show("Invalid username or password. Please try again.",
+                                "Authentication Failed",
                                 MessageBoxButtons.OK,
                                 MessageBoxIcon.Error);
             }

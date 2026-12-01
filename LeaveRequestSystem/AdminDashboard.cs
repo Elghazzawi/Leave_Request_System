@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
+using System.Data;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -8,82 +8,58 @@ namespace LeaveRequestSystem
 {
     public partial class AdminDashboard : Form
     {
-        private List<LeaveRequest> allRequests = new List<LeaveRequest>();
-        private List<LeaveRequest> displayedRequests = new List<LeaveRequest>();
+        private BindingSource bsAdminRequests = new BindingSource();
+        private DataTable currentAdminTable = new DataTable();
 
         public AdminDashboard()
         {
             InitializeComponent();
-            LoadFromDatabase();
+
+            dgvAdminRequests.AutoGenerateColumns = false;
+            dgvAdminRequests.DataSource = bsAdminRequests;
+
+            PopulateFilterDropdowns();
+            RefreshAdminView();
         }
 
-        private void LoadFromDatabase(int preserveRowIndex = -1)
+        private void PopulateFilterDropdowns()
         {
-            try
+            cmbEmployees.Items.Clear();
+            cmbEmployees.Items.Add("All Employees");
+            foreach (string name in DatabaseHelper.GetEmployeeNames())
             {
-                string previousSelection = cmbEmployees.SelectedItem?.ToString() ?? "All Employees";
-                allRequests = DatabaseHelper.GetAllRequests();
-
-                cmbEmployees.SelectedIndexChanged -= cmbEmployees_SelectedIndexChanged;
-                cmbEmployees.Items.Clear();
-                cmbEmployees.Items.Add("All Employees");
-
-                foreach (LeaveRequest req in allRequests)
-                {
-                    if (!cmbEmployees.Items.Contains(req.EmployeeName))
-                    {
-                        cmbEmployees.Items.Add(req.EmployeeName);
-                    }
-                }
-
-                if (cmbEmployees.Items.Contains(previousSelection))
-                    cmbEmployees.SelectedItem = previousSelection;
-                else
-                    cmbEmployees.SelectedIndex = 0;
-
-                cmbEmployees.SelectedIndexChanged += cmbEmployees_SelectedIndexChanged;
-
-                RefreshAdminView(preserveRowIndex);
+                cmbEmployees.Items.Add(name);
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Failed to load database records:\n{ex.Message}",
-                                "Database Error",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Error);
-            }
+            cmbEmployees.SelectedIndex = 0;
+
+            cmbStatusFilter.Items.Clear();
+            cmbStatusFilter.Items.Add("All Statuses");
+            cmbStatusFilter.Items.Add("Under Review");
+            cmbStatusFilter.Items.Add("Accepted");
+            cmbStatusFilter.Items.Add("Rejected");
+            cmbStatusFilter.SelectedIndex = 0;
         }
 
         private void RefreshAdminView(int preserveRowIndex = -1)
         {
-            string selectedFilter = cmbEmployees.SelectedItem?.ToString() ?? "All Employees";
+            string employeeFilter = cmbEmployees.SelectedItem?.ToString() ?? "All Employees";
+            string statusFilter = cmbStatusFilter.SelectedItem?.ToString() ?? "All Statuses";
+            string searchKeyword = txtSearch.Text.Trim();
 
-            dgvAdminRequests.Rows.Clear();
-            displayedRequests.Clear();
-
-            foreach (LeaveRequest req in allRequests)
-            {
-                if (selectedFilter == "All Employees" ||
-                    req.EmployeeName.Equals(selectedFilter, StringComparison.OrdinalIgnoreCase))
-                {
-                    displayedRequests.Add(req);
-                    dgvAdminRequests.Rows.Add(
-                        req.Status.ToUpper(),
-                        req.EmployeeName,
-                        req.LeaveType,
-                        $"{req.DurationDays} {(req.DurationDays == 1 ? "Day" : "Days")}",
-                        req.RequestDate.ToString("MMM dd, yyyy")
-                    );
-                }
-            }
+            // Disconnected DataSet & DataTable populated via SqlDataAdapter.Fill()
+            DataSet ds = DatabaseHelper.GetAdminRequestsDataSet(employeeFilter, statusFilter, searchKeyword);
+            currentAdminTable = ds.Tables["LeaveRequests"]!;
+            bsAdminRequests.DataSource = currentAdminTable;
+            bsAdminRequests.ResetBindings(false);
 
             if (preserveRowIndex >= 0 && preserveRowIndex < dgvAdminRequests.Rows.Count)
             {
                 dgvAdminRequests.ClearSelection();
                 dgvAdminRequests.Rows[preserveRowIndex].Selected = true;
+                bsAdminRequests.Position = preserveRowIndex;
             }
 
-            UpdateEmployeeHistorySummary(selectedFilter);
+            UpdateEmployeeHistorySummary(employeeFilter);
             pnlChartCanvas.Invalidate();
         }
 
@@ -91,26 +67,29 @@ namespace LeaveRequestSystem
         {
             if (selectedEmployee == "All Employees")
             {
-                lblLastRequestInfo.Text = $"Showing all {displayedRequests.Count} request(s) from SQL Server.\r\nSelect an employee above to inspect their history & last leave.";
+                lblLastRequestInfo.Text =
+                    $"Showing {currentAdminTable.Rows.Count} matching record(s) from SQL Server.\r\n" +
+                    $"Select an employee above to view remaining leave balance & last leave.";
                 return;
             }
 
-            if (displayedRequests.Count == 0)
+            int remainingBalance = DatabaseHelper.GetEmployeeLeaveBalance(selectedEmployee);
+
+            if (currentAdminTable.Rows.Count == 0)
             {
-                lblLastRequestInfo.Text = $"Employee: {selectedEmployee}  |  No leave history found.";
+                lblLastRequestInfo.Text =
+                    $"Employee: {selectedEmployee}  •  Remaining Balance: {remainingBalance} days\r\n" +
+                    $"No leave requests match the current filter.";
                 return;
             }
 
-            LeaveRequest lastReq = displayedRequests[0];
-            foreach (LeaveRequest req in displayedRequests)
-            {
-                if (req.RequestDate > lastReq.RequestDate)
-                {
-                    lastReq = req;
-                }
-            }
+            // Ordered DESC by RequestDate in SQL, so index 0 is the latest request
+            DataRow lastRow = currentAdminTable.Rows[0];
+            string leaveType = lastRow["LeaveType"].ToString() ?? string.Empty;
+            int duration = Convert.ToInt32(lastRow["DurationDays"]);
+            DateTime reqDate = Convert.ToDateTime(lastRow["RequestDate"]);
 
-            TimeSpan elapsed = DateTime.Now - lastReq.RequestDate;
+            TimeSpan elapsed = DateTime.Now - reqDate;
             string timeAgoText;
 
             if (elapsed.TotalMinutes < 1)
@@ -123,8 +102,8 @@ namespace LeaveRequestSystem
                 timeAgoText = $"{(int)elapsed.TotalDays} day(s) ago";
 
             lblLastRequestInfo.Text =
-                $"Employee: {selectedEmployee}  •  History: {displayedRequests.Count} request(s)\r\n" +
-                $"Last: {lastReq.LeaveType} ({lastReq.DurationDays}d) • {timeAgoText} ({lastReq.RequestDate:MMM dd})";
+                $"Employee: {selectedEmployee}  •  Remaining Balance: {remainingBalance} days\r\n" +
+                $"Last: {leaveType} ({duration}d) • {timeAgoText} ({reqDate:MMM dd, yyyy})";
         }
 
         // =========================================================================
@@ -146,17 +125,18 @@ namespace LeaveRequestSystem
             int pendingCount = 0;
             int rejectedCount = 0;
 
-            foreach (LeaveRequest req in displayedRequests)
+            foreach (DataRow row in currentAdminTable.Rows)
             {
-                if (req.Status.Equals("Accepted", StringComparison.OrdinalIgnoreCase))
+                string status = row["Status"]?.ToString() ?? string.Empty;
+                if (status.Equals("Accepted", StringComparison.OrdinalIgnoreCase))
                     acceptedCount++;
-                else if (req.Status.Equals("Rejected", StringComparison.OrdinalIgnoreCase))
+                else if (status.Equals("Rejected", StringComparison.OrdinalIgnoreCase))
                     rejectedCount++;
                 else
                     pendingCount++;
             }
 
-            int total = displayedRequests.Count;
+            int total = currentAdminTable.Rows.Count;
 
             Color emerald = Color.FromArgb(16, 185, 129);
             Color amber = Color.FromArgb(245, 158, 11);
@@ -166,11 +146,11 @@ namespace LeaveRequestSystem
             using (Font titleFont = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold))
             using (SolidBrush titleBrush = new SolidBrush(Color.FromArgb(100, 116, 139)))
             {
-                g.DrawString("STATUS BREAKDOWN", titleFont, titleBrush, 16, 10);
+                g.DrawString("STATUS BREAKDOWN", titleFont, titleBrush, 16, 12);
             }
 
-            Rectangle chartRect = new Rectangle(16, 33, 82, 82);
-            Rectangle innerRect = new Rectangle(35, 52, 44, 44);
+            Rectangle chartRect = new Rectangle(16, 38, 86, 86);
+            Rectangle innerRect = new Rectangle(36, 58, 46, 46);
 
             if (total == 0)
             {
@@ -219,9 +199,9 @@ namespace LeaveRequestSystem
                 g.DrawString(centerText, countFont, countBrush, textX, textY);
             }
 
-            DrawLegendItem(g, emerald, $"Accepted: {acceptedCount}", 112, 36);
-            DrawLegendItem(g, amber, $"Review: {pendingCount}", 112, 60);
-            DrawLegendItem(g, rose, $"Rejected: {rejectedCount}", 112, 84);
+            DrawLegendItem(g, emerald, $"Accepted: {acceptedCount}", 114, 42);
+            DrawLegendItem(g, amber, $"Review: {pendingCount}", 114, 68);
+            DrawLegendItem(g, rose, $"Rejected: {rejectedCount}", 114, 94);
         }
 
         private void DrawLegendItem(Graphics g, Color dotColor, string label, int x, int y)
@@ -252,16 +232,25 @@ namespace LeaveRequestSystem
         }
 
         // =========================================================================
-        // DATAGRIDVIEW & DATABASE CRUD ACTIONS
+        // DATAGRIDVIEW STYLING, FILTER/SEARCH & TRANSACTIONAL ADMIN ACTIONS
         // =========================================================================
 
         private void dgvAdminRequests_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0 || e.Value == null) return;
 
-            if (e.ColumnIndex == 0 && e.CellStyle != null)
+            string colName = dgvAdminRequests.Columns[e.ColumnIndex].Name;
+
+            if (colName == "colRequestId")
             {
-                string status = e.Value.ToString() ?? string.Empty;
+                e.Value = $"#{e.Value}";
+                e.FormattingApplied = true;
+            }
+            else if (colName == "colStatus" && e.CellStyle != null)
+            {
+                string status = e.Value.ToString()!.ToUpper();
+                e.Value = status;
+                e.FormattingApplied = true;
                 e.CellStyle.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
 
                 if (status == "ACCEPTED")
@@ -286,77 +275,102 @@ namespace LeaveRequestSystem
                     e.CellStyle.SelectionBackColor = Color.FromArgb(254, 243, 199);
                 }
             }
-            else if (e.ColumnIndex == 1 && e.CellStyle != null)
+            else if (colName == "colEmployee" && e.CellStyle != null)
             {
                 e.CellStyle.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
+            }
+            else if (colName == "colDuration")
+            {
+                int days = Convert.ToInt32(e.Value);
+                e.Value = $"{days} {(days == 1 ? "Day" : "Days")}";
+                e.FormattingApplied = true;
             }
         }
 
         private void btnAccept_Click(object sender, EventArgs e)
         {
-            if (dgvAdminRequests.SelectedRows.Count == 0)
+            if (bsAdminRequests.Current is not DataRowView rowView)
             {
                 MessageBox.Show("Please select a request row to accept.",
-                                "No Request Selected",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Warning);
+                                "No Request Selected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int idx = dgvAdminRequests.SelectedRows[0].Index;
-            int requestId = displayedRequests[idx].RequestID;
+            int idx = bsAdminRequests.Position;
+            int requestId = Convert.ToInt32(rowView["RequestID"]);
+            int employeeId = Convert.ToInt32(rowView["EmployeeID"]);
+            int durationDays = Convert.ToInt32(rowView["DurationDays"]);
 
-            DatabaseHelper.UpdateRequestStatus(requestId, "Accepted");
-            LoadFromDatabase(idx);
+            // Execute multi-step SQL Transaction (Update Status + Deduct LeaveBalance)
+            bool committed = DatabaseHelper.ApproveRequestWithTransaction(requestId, employeeId, durationDays, out string resultMessage);
+
+            MessageBox.Show(resultMessage,
+                            committed ? "Transaction Committed" : "Transaction Rolled Back",
+                            MessageBoxButtons.OK,
+                            committed ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            RefreshAdminView(idx);
         }
 
         private void btnReject_Click(object sender, EventArgs e)
         {
-            if (dgvAdminRequests.SelectedRows.Count == 0)
+            if (bsAdminRequests.Current is not DataRowView rowView)
             {
                 MessageBox.Show("Please select a request row to reject.",
-                                "No Request Selected",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Warning);
+                                "No Request Selected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int idx = dgvAdminRequests.SelectedRows[0].Index;
-            int requestId = displayedRequests[idx].RequestID;
+            int idx = bsAdminRequests.Position;
+            int requestId = Convert.ToInt32(rowView["RequestID"]);
 
-            DatabaseHelper.UpdateRequestStatus(requestId, "Rejected");
-            LoadFromDatabase(idx);
+            int rows = DatabaseHelper.UpdateRequestStatus(requestId, "Rejected");
+            if (rows > 0)
+            {
+                RefreshAdminView(idx);
+            }
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
         {
-            if (dgvAdminRequests.SelectedRows.Count == 0)
+            if (bsAdminRequests.Current is not DataRowView rowView)
             {
                 MessageBox.Show("Please select a request row to delete.",
-                                "No Request Selected",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Warning);
+                                "No Request Selected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int idx = dgvAdminRequests.SelectedRows[0].Index;
-            LeaveRequest target = displayedRequests[idx];
+            int requestId = Convert.ToInt32(rowView["RequestID"]);
+            string empName = rowView["EmployeeName"]?.ToString() ?? string.Empty;
 
             DialogResult confirm = MessageBox.Show(
-                $"Permanently delete {target.EmployeeName}'s {target.LeaveType} leave request ({target.DurationDays} days)?",
-                "Confirm Delete",
+                $"Permanently delete Request #{requestId} for {empName}?",
+                "Confirm Database Delete",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
             if (confirm == DialogResult.Yes)
             {
-                DatabaseHelper.DeleteLeaveRequest(target.RequestID);
-                LoadFromDatabase();
+                int rows = DatabaseHelper.DeleteLeaveRequest(requestId, onlyIfUnderReview: false);
+                if (rows > 0)
+                {
+                    MessageBox.Show($"Request #{requestId} deleted ({rows} row removed).",
+                                    "Deleted", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    RefreshAdminView();
+                }
             }
         }
 
-        private void cmbEmployees_SelectedIndexChanged(object sender, EventArgs e)
+        private void FilterOrSearch_Changed(object sender, EventArgs e)
         {
+            RefreshAdminView();
+        }
+
+        private void btnResetFilters_Click(object sender, EventArgs e)
+        {
+            txtSearch.Clear();
+            cmbEmployees.SelectedIndex = 0;
+            cmbStatusFilter.SelectedIndex = 0;
             RefreshAdminView();
         }
 

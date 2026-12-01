@@ -5,17 +5,13 @@ namespace LeaveRequestSystem
 {
     public partial class NewRequestForm : Form
     {
-        private Employee? currentEmployee;
+        private Employee currentEmployee;
 
-        public NewRequestForm()
+        public NewRequestForm(Employee employee)
         {
             InitializeComponent();
-        }
-
-        public NewRequestForm(Employee employee) : this()
-        {
             currentEmployee = employee;
-            lblSubtitle.Text = $"Submitting as: {currentEmployee.Name} (ID: {currentEmployee.ID})";
+            lblSubtitle.Text = $"Submitting as: {currentEmployee.Name}";
 
             cmbLeaveType.Items.Clear();
             cmbLeaveType.Items.Add("Annual");
@@ -25,8 +21,6 @@ namespace LeaveRequestSystem
 
         private void btnSave_Click(object sender, EventArgs e)
         {
-            if (currentEmployee == null) return;
-
             if (cmbLeaveType.SelectedIndex == -1)
             {
                 MessageBox.Show("Please select a leave type.",
@@ -54,23 +48,15 @@ namespace LeaveRequestSystem
                 return;
             }
 
-            try
-            {
-                DatabaseHelper.AddLeaveRequest(currentEmployee.ID, cmbLeaveType.Text, days);
+            int rowsAffected = DatabaseHelper.AddLeaveRequest(currentEmployee.ID, cmbLeaveType.Text, days);
 
-                MessageBox.Show("Leave request saved to database!",
+            if (rowsAffected > 0)
+            {
+                MessageBox.Show($"Leave request saved to database ({rowsAffected} row inserted).",
                                 "Request Submitted",
                                 MessageBoxButtons.OK,
                                 MessageBoxIcon.Information);
-
                 this.Close();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Failed to save request:\n{ex.Message}",
-                                "Database Error",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Error);
             }
         }
 
