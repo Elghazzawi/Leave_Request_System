@@ -5,17 +5,17 @@ namespace LeaveRequestSystem
 {
     public partial class NewRequestForm : Form
     {
-        private string employeeName = string.Empty;
+        private Employee? currentEmployee;
 
         public NewRequestForm()
         {
             InitializeComponent();
         }
 
-        public NewRequestForm(string name) : this()
+        public NewRequestForm(Employee employee) : this()
         {
-            employeeName = name;
-            lblSubtitle.Text = $"Submitting as: {employeeName}";
+            currentEmployee = employee;
+            lblSubtitle.Text = $"Submitting as: {currentEmployee.Name} (ID: {currentEmployee.ID})";
 
             cmbLeaveType.Items.Clear();
             cmbLeaveType.Items.Add("Annual");
@@ -25,7 +25,8 @@ namespace LeaveRequestSystem
 
         private void btnSave_Click(object sender, EventArgs e)
         {
-            // 1. Dropdown Selection Validation
+            if (currentEmployee == null) return;
+
             if (cmbLeaveType.SelectedIndex == -1)
             {
                 MessageBox.Show("Please select a leave type.",
@@ -35,9 +36,7 @@ namespace LeaveRequestSystem
                 return;
             }
 
-            // 2. Numeric Input Validation
-            int days;
-            if (!int.TryParse(txtDuration.Text, out days))
+            if (!int.TryParse(txtDuration.Text, out int days))
             {
                 MessageBox.Show("Duration must be a valid number.",
                                 "Validation Error",
@@ -46,7 +45,6 @@ namespace LeaveRequestSystem
                 return;
             }
 
-            // 3. Business Rule Validation
             if (days <= 0 || days > 30)
             {
                 MessageBox.Show("Leave duration must be between 1 and 30 days.",
@@ -56,16 +54,24 @@ namespace LeaveRequestSystem
                 return;
             }
 
-            // 4. Create new LeaveRequest (defaults to "Under Review") and append to shared list
-            LeaveRequest newReq = new LeaveRequest(employeeName, cmbLeaveType.Text, days);
-            MainDashboard.requestList.Add(newReq);
+            try
+            {
+                DatabaseHelper.AddLeaveRequest(currentEmployee.ID, cmbLeaveType.Text, days);
 
-            MessageBox.Show("Leave request submitted successfully!",
-                            "Request Submitted",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information);
+                MessageBox.Show("Leave request saved to database!",
+                                "Request Submitted",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Information);
 
-            this.Close();
+                this.Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to save request:\n{ex.Message}",
+                                "Database Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Error);
+            }
         }
 
         private void btnCancel_Click(object sender, EventArgs e)

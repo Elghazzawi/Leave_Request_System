@@ -8,6 +8,7 @@
         private System.Windows.Forms.Label lblLogo;
         private System.Windows.Forms.Button btnAccept;
         private System.Windows.Forms.Button btnReject;
+        private System.Windows.Forms.Button btnDelete;
         private System.Windows.Forms.Button btnLogout;
         private System.Windows.Forms.Panel pnlContent;
         private System.Windows.Forms.Label lblHeader;
@@ -45,6 +46,7 @@
 
             this.pnlSidebar = new System.Windows.Forms.Panel();
             this.btnLogout = new System.Windows.Forms.Button();
+            this.btnDelete = new System.Windows.Forms.Button();
             this.btnReject = new System.Windows.Forms.Button();
             this.btnAccept = new System.Windows.Forms.Button();
             this.lblLogo = new System.Windows.Forms.Label();
@@ -78,6 +80,7 @@
             // 
             this.pnlSidebar.BackColor = System.Drawing.Color.FromArgb(30, 41, 59);
             this.pnlSidebar.Controls.Add(this.btnLogout);
+            this.pnlSidebar.Controls.Add(this.btnDelete);
             this.pnlSidebar.Controls.Add(this.btnReject);
             this.pnlSidebar.Controls.Add(this.btnAccept);
             this.pnlSidebar.Controls.Add(this.lblLogo);
@@ -113,7 +116,7 @@
             this.btnAccept.ForeColor = System.Drawing.Color.White;
             this.btnAccept.Location = new System.Drawing.Point(0, 100);
             this.btnAccept.Name = "btnAccept";
-            this.btnAccept.Size = new System.Drawing.Size(220, 55);
+            this.btnAccept.Size = new System.Drawing.Size(220, 52);
             this.btnAccept.TabIndex = 1;
             this.btnAccept.Text = "Accept Request";
             this.btnAccept.UseVisualStyleBackColor = false;
@@ -129,13 +132,31 @@
             this.btnReject.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnReject.Font = new System.Drawing.Font("Segoe UI Semibold", 11F, System.Drawing.FontStyle.Bold);
             this.btnReject.ForeColor = System.Drawing.Color.White;
-            this.btnReject.Location = new System.Drawing.Point(0, 155);
+            this.btnReject.Location = new System.Drawing.Point(0, 152);
             this.btnReject.Name = "btnReject";
-            this.btnReject.Size = new System.Drawing.Size(220, 55);
+            this.btnReject.Size = new System.Drawing.Size(220, 52);
             this.btnReject.TabIndex = 2;
             this.btnReject.Text = "Reject Request";
             this.btnReject.UseVisualStyleBackColor = false;
             this.btnReject.Click += new System.EventHandler(this.btnReject_Click);
+
+            // 
+            // btnDelete
+            // 
+            this.btnDelete.BackColor = System.Drawing.Color.FromArgb(71, 85, 105);
+            this.btnDelete.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnDelete.Dock = System.Windows.Forms.DockStyle.Top;
+            this.btnDelete.FlatAppearance.BorderSize = 0;
+            this.btnDelete.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnDelete.Font = new System.Drawing.Font("Segoe UI Semibold", 10.5F, System.Drawing.FontStyle.Bold);
+            this.btnDelete.ForeColor = System.Drawing.Color.White;
+            this.btnDelete.Location = new System.Drawing.Point(0, 204);
+            this.btnDelete.Name = "btnDelete";
+            this.btnDelete.Size = new System.Drawing.Size(220, 48);
+            this.btnDelete.TabIndex = 3;
+            this.btnDelete.Text = "Delete Record";
+            this.btnDelete.UseVisualStyleBackColor = false;
+            this.btnDelete.Click += new System.EventHandler(this.btnDelete_Click);
 
             // 
             // btnLogout
@@ -150,7 +171,7 @@
             this.btnLogout.Location = new System.Drawing.Point(0, 570);
             this.btnLogout.Name = "btnLogout";
             this.btnLogout.Size = new System.Drawing.Size(220, 50);
-            this.btnLogout.TabIndex = 3;
+            this.btnLogout.TabIndex = 4;
             this.btnLogout.Text = "Sign Out";
             this.btnLogout.UseVisualStyleBackColor = false;
             this.btnLogout.Click += new System.EventHandler(this.btnLogout_Click);
@@ -184,7 +205,7 @@
             this.lblHeader.UseMnemonic = false;
 
             // 
-            // pnlFilterBorder (1px Slate 200 Card Frame)
+            // pnlFilterBorder
             // 
             this.pnlFilterBorder.BackColor = System.Drawing.Color.FromArgb(226, 232, 240);
             this.pnlFilterBorder.Controls.Add(this.pnlFilterCard);
@@ -210,7 +231,7 @@
             this.pnlFilterCard.TabIndex = 0;
 
             // 
-            // pnlChartCanvas (GDI+ Donut Chart & Legend Partition)
+            // pnlChartCanvas
             // 
             this.pnlChartCanvas.BackColor = System.Drawing.Color.White;
             this.pnlChartCanvas.Dock = System.Windows.Forms.DockStyle.Right;

@@ -4,25 +4,18 @@ namespace LeaveRequestSystem
 {
     public class LeaveRequest
     {
-        public string EmployeeName { get; set; }
-        public string LeaveType { get; set; }
+        public int RequestID { get; set; }
+        public int EmployeeID { get; set; }
+        public string EmployeeName { get; set; } = string.Empty;
+        public string LeaveType { get; set; } = string.Empty;
         public int DurationDays { get; set; }
-        public string Status { get; set; }
+        public string Status { get; set; } = "Under Review";
         public DateTime RequestDate { get; set; }
 
-        // Constructor for new requests submitted by employees
-        public LeaveRequest(string empName, string leaveType, int duration)
+        public LeaveRequest(int requestId, int employeeId, string empName, string leaveType, int duration, string status, DateTime requestDate)
         {
-            EmployeeName = empName;
-            LeaveType = leaveType;
-            DurationDays = duration;
-            Status = "Under Review";
-            RequestDate = DateTime.Now;
-        }
-
-        // Overloaded constructor for pre-loaded historical records
-        public LeaveRequest(string empName, string leaveType, int duration, string status, DateTime requestDate)
-        {
+            RequestID = requestId;
+            EmployeeID = employeeId;
             EmployeeName = empName;
             LeaveType = leaveType;
             DurationDays = duration;

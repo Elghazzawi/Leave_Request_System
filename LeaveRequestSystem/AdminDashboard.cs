@@ -8,40 +8,50 @@ namespace LeaveRequestSystem
 {
     public partial class AdminDashboard : Form
     {
+        private List<LeaveRequest> allRequests = new List<LeaveRequest>();
         private List<LeaveRequest> displayedRequests = new List<LeaveRequest>();
 
         public AdminDashboard()
         {
             InitializeComponent();
-            EnsureSeededData();
-            PopulateEmployeeDropdown();
-            RefreshAdminView();
+            LoadFromDatabase();
         }
 
-        private void EnsureSeededData()
+        private void LoadFromDatabase(int preserveRowIndex = -1)
         {
-            if (MainDashboard.requestList.Count == 0)
+            try
             {
-                MainDashboard.requestList.Add(new LeaveRequest("Mahmoud", "Annual", 4, "Accepted", DateTime.Now.AddDays(-14)));
-                MainDashboard.requestList.Add(new LeaveRequest("Ahmed", "Sick", 2, "Rejected", DateTime.Now.AddDays(-6)));
-                MainDashboard.requestList.Add(new LeaveRequest("Ahmed", "Annual", 5, "Under Review", DateTime.Now.AddDays(-1)));
-            }
-        }
+                string previousSelection = cmbEmployees.SelectedItem?.ToString() ?? "All Employees";
+                allRequests = DatabaseHelper.GetAllRequests();
 
-        private void PopulateEmployeeDropdown()
-        {
-            cmbEmployees.Items.Clear();
-            cmbEmployees.Items.Add("All Employees");
+                cmbEmployees.SelectedIndexChanged -= cmbEmployees_SelectedIndexChanged;
+                cmbEmployees.Items.Clear();
+                cmbEmployees.Items.Add("All Employees");
 
-            foreach (LeaveRequest req in MainDashboard.requestList)
-            {
-                if (!cmbEmployees.Items.Contains(req.EmployeeName))
+                foreach (LeaveRequest req in allRequests)
                 {
-                    cmbEmployees.Items.Add(req.EmployeeName);
+                    if (!cmbEmployees.Items.Contains(req.EmployeeName))
+                    {
+                        cmbEmployees.Items.Add(req.EmployeeName);
+                    }
                 }
-            }
 
-            cmbEmployees.SelectedIndex = 0;
+                if (cmbEmployees.Items.Contains(previousSelection))
+                    cmbEmployees.SelectedItem = previousSelection;
+                else
+                    cmbEmployees.SelectedIndex = 0;
+
+                cmbEmployees.SelectedIndexChanged += cmbEmployees_SelectedIndexChanged;
+
+                RefreshAdminView(preserveRowIndex);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to load database records:\n{ex.Message}",
+                                "Database Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Error);
+            }
         }
 
         private void RefreshAdminView(int preserveRowIndex = -1)
@@ -51,7 +61,7 @@ namespace LeaveRequestSystem
             dgvAdminRequests.Rows.Clear();
             displayedRequests.Clear();
 
-            foreach (LeaveRequest req in MainDashboard.requestList)
+            foreach (LeaveRequest req in allRequests)
             {
                 if (selectedFilter == "All Employees" ||
                     req.EmployeeName.Equals(selectedFilter, StringComparison.OrdinalIgnoreCase))
@@ -74,8 +84,6 @@ namespace LeaveRequestSystem
             }
 
             UpdateEmployeeHistorySummary(selectedFilter);
-
-            // Force GDI+ visualization canvas to repaint with updated counts
             pnlChartCanvas.Invalidate();
         }
 
@@ -83,7 +91,7 @@ namespace LeaveRequestSystem
         {
             if (selectedEmployee == "All Employees")
             {
-                lblLastRequestInfo.Text = $"Showing all {displayedRequests.Count} request(s) across the organization.\r\nSelect an employee above to inspect their history & last leave.";
+                lblLastRequestInfo.Text = $"Showing all {displayedRequests.Count} request(s) from SQL Server.\r\nSelect an employee above to inspect their history & last leave.";
                 return;
             }
 
@@ -120,7 +128,7 @@ namespace LeaveRequestSystem
         }
 
         // =========================================================================
-        // GDI+ CUSTOM GRAPHICS & VISUALIZATION (Paint Event Handlers)
+        // GDI+ CUSTOM GRAPHICS & VISUALIZATION
         // =========================================================================
 
         private void pnlChartCanvas_Paint(object sender, PaintEventArgs e)
@@ -129,13 +137,11 @@ namespace LeaveRequestSystem
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            // 1. Draw vertical partition divider line using GDI+ Pen
             using (Pen dividerPen = new Pen(Color.FromArgb(226, 232, 240), 1))
             {
                 g.DrawLine(dividerPen, 0, 14, 0, pnlChartCanvas.Height - 14);
             }
 
-            // 2. Count request statuses for visualization
             int acceptedCount = 0;
             int pendingCount = 0;
             int rejectedCount = 0;
@@ -157,14 +163,12 @@ namespace LeaveRequestSystem
             Color rose = Color.FromArgb(225, 29, 72);
             Color slateEmpty = Color.FromArgb(226, 232, 240);
 
-            // 3. Draw Section Title
             using (Font titleFont = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold))
             using (SolidBrush titleBrush = new SolidBrush(Color.FromArgb(100, 116, 139)))
             {
                 g.DrawString("STATUS BREAKDOWN", titleFont, titleBrush, 16, 10);
             }
 
-            // 4. Draw Donut Chart (Pie slices + White center cutout)
             Rectangle chartRect = new Rectangle(16, 33, 82, 82);
             Rectangle innerRect = new Rectangle(35, 52, 44, 44);
 
@@ -177,7 +181,7 @@ namespace LeaveRequestSystem
             }
             else
             {
-                float startAngle = -90f; // Start at 12 o'clock
+                float startAngle = -90f;
                 float acceptedSweep = (acceptedCount / (float)total) * 360f;
                 float pendingSweep = (pendingCount / (float)total) * 360f;
                 float rejectedSweep = 360f - acceptedSweep - pendingSweep;
@@ -203,10 +207,8 @@ namespace LeaveRequestSystem
                 }
             }
 
-            // Cut out the center circle to form a modern Donut Chart
             g.FillEllipse(Brushes.White, innerRect);
 
-            // Draw total count centered inside the donut hole
             string centerText = total.ToString();
             using (Font countFont = new Font("Segoe UI", 12F, FontStyle.Bold))
             using (SolidBrush countBrush = new SolidBrush(Color.FromArgb(15, 23, 42)))
@@ -217,7 +219,6 @@ namespace LeaveRequestSystem
                 g.DrawString(centerText, countFont, countBrush, textX, textY);
             }
 
-            // 5. Draw GDI+ Legend Dots & Labels
             DrawLegendItem(g, emerald, $"Accepted: {acceptedCount}", 112, 36);
             DrawLegendItem(g, amber, $"Review: {pendingCount}", 112, 60);
             DrawLegendItem(g, rose, $"Rejected: {rejectedCount}", 112, 84);
@@ -239,12 +240,11 @@ namespace LeaveRequestSystem
 
         private void pnlSidebar_Paint(object sender, PaintEventArgs e)
         {
-            // Draw a custom GDI+ LinearGradientBrush accent bar along the right edge of the sidebar
             Rectangle accentRect = new Rectangle(pnlSidebar.Width - 4, 0, 4, pnlSidebar.Height);
             using (LinearGradientBrush gradBrush = new LinearGradientBrush(
                 accentRect,
-                Color.FromArgb(79, 70, 229),   // Indigo 600
-                Color.FromArgb(16, 185, 129),  // Emerald 500
+                Color.FromArgb(79, 70, 229),
+                Color.FromArgb(16, 185, 129),
                 LinearGradientMode.Vertical))
             {
                 e.Graphics.FillRectangle(gradBrush, accentRect);
@@ -252,7 +252,7 @@ namespace LeaveRequestSystem
         }
 
         // =========================================================================
-        // DATAGRIDVIEW STYLING & BUTTON EVENTS
+        // DATAGRIDVIEW & DATABASE CRUD ACTIONS
         // =========================================================================
 
         private void dgvAdminRequests_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
@@ -304,8 +304,10 @@ namespace LeaveRequestSystem
             }
 
             int idx = dgvAdminRequests.SelectedRows[0].Index;
-            displayedRequests[idx].Status = "Accepted";
-            RefreshAdminView(idx);
+            int requestId = displayedRequests[idx].RequestID;
+
+            DatabaseHelper.UpdateRequestStatus(requestId, "Accepted");
+            LoadFromDatabase(idx);
         }
 
         private void btnReject_Click(object sender, EventArgs e)
@@ -320,8 +322,37 @@ namespace LeaveRequestSystem
             }
 
             int idx = dgvAdminRequests.SelectedRows[0].Index;
-            displayedRequests[idx].Status = "Rejected";
-            RefreshAdminView(idx);
+            int requestId = displayedRequests[idx].RequestID;
+
+            DatabaseHelper.UpdateRequestStatus(requestId, "Rejected");
+            LoadFromDatabase(idx);
+        }
+
+        private void btnDelete_Click(object sender, EventArgs e)
+        {
+            if (dgvAdminRequests.SelectedRows.Count == 0)
+            {
+                MessageBox.Show("Please select a request row to delete.",
+                                "No Request Selected",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning);
+                return;
+            }
+
+            int idx = dgvAdminRequests.SelectedRows[0].Index;
+            LeaveRequest target = displayedRequests[idx];
+
+            DialogResult confirm = MessageBox.Show(
+                $"Permanently delete {target.EmployeeName}'s {target.LeaveType} leave request ({target.DurationDays} days)?",
+                "Confirm Delete",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm == DialogResult.Yes)
+            {
+                DatabaseHelper.DeleteLeaveRequest(target.RequestID);
+                LoadFromDatabase();
+            }
         }
 
         private void cmbEmployees_SelectedIndexChanged(object sender, EventArgs e)

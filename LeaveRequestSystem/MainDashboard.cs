@@ -7,53 +7,34 @@ namespace LeaveRequestSystem
 {
     public partial class MainDashboard : Form
     {
-        private string loggedInUser;
-        private static bool isSeeded = false;
-        public static List<LeaveRequest> requestList = new List<LeaveRequest>();
+        private Employee currentEmployee;
 
-        public MainDashboard(string username)
+        public MainDashboard(Employee employee)
         {
             InitializeComponent();
-            loggedInUser = username;
+            currentEmployee = employee;
 
-            SeedSampleData();
-
-            lblHeader.Text = $"Welcome back, {loggedInUser}";
+            lblHeader.Text = $"Welcome back, {currentEmployee.Name}";
             RefreshList();
-        }
-
-        private void SeedSampleData()
-        {
-            if (!isSeeded)
-            {
-                requestList.Add(new LeaveRequest("Mahmoud", "Annual", 4, "Accepted", DateTime.Now.AddDays(-14)));
-                requestList.Add(new LeaveRequest("Ahmed", "Sick", 2, "Rejected", DateTime.Now.AddDays(-6)));
-                requestList.Add(new LeaveRequest("Ahmed", "Annual", 5, "Under Review", DateTime.Now.AddDays(-1)));
-                isSeeded = true;
-            }
         }
 
         public void RefreshList()
         {
-            dgvRequests.Rows.Clear();
-
-            int totalRequests = 0;
-            int acceptedDays = 0;
-            int underReviewCount = 0;
-
-            foreach (LeaveRequest req in requestList)
+            try
             {
-                if (req.EmployeeName.Equals(loggedInUser, StringComparison.OrdinalIgnoreCase))
+                List<LeaveRequest> myRequests = DatabaseHelper.GetRequestsByEmployee(currentEmployee.ID);
+                dgvRequests.Rows.Clear();
+
+                int totalRequests = myRequests.Count;
+                int acceptedDays = 0;
+                int underReviewCount = 0;
+
+                foreach (LeaveRequest req in myRequests)
                 {
-                    totalRequests++;
                     if (req.Status.Equals("Accepted", StringComparison.OrdinalIgnoreCase))
-                    {
                         acceptedDays += req.DurationDays;
-                    }
                     else if (req.Status.Equals("Under Review", StringComparison.OrdinalIgnoreCase))
-                    {
                         underReviewCount++;
-                    }
 
                     dgvRequests.Rows.Add(
                         req.Status.ToUpper(),
@@ -62,17 +43,23 @@ namespace LeaveRequestSystem
                         req.RequestDate.ToString("MMM dd, yyyy")
                     );
                 }
-            }
 
-            lblSummaryInfo.Text =
-                $"My Leave Summary  •  Total Requests: {totalRequests}   |   Approved Days: {acceptedDays}   |   Under Review: {underReviewCount}";
+                lblSummaryInfo.Text =
+                    $"My Leave Summary  •  Total Requests: {totalRequests}   |   Approved Days: {acceptedDays}   |   Under Review: {underReviewCount}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Unable to load requests from database:\n{ex.Message}",
+                                "Database Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Error);
+            }
         }
 
         private void dgvRequests_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0 || e.Value == null) return;
 
-            // Color-code the Status partition
             if (e.ColumnIndex == 0 && e.CellStyle != null)
             {
                 string status = e.Value.ToString() ?? string.Empty;
@@ -100,7 +87,6 @@ namespace LeaveRequestSystem
                     e.CellStyle.SelectionBackColor = Color.FromArgb(254, 243, 199);
                 }
             }
-            // Bold the Leave Type partition
             else if (e.ColumnIndex == 1 && e.CellStyle != null)
             {
                 e.CellStyle.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
@@ -109,7 +95,7 @@ namespace LeaveRequestSystem
 
         private void btnNewRequest_Click(object sender, EventArgs e)
         {
-            NewRequestForm requestForm = new NewRequestForm(loggedInUser);
+            NewRequestForm requestForm = new NewRequestForm(currentEmployee);
             requestForm.ShowDialog();
             RefreshList();
         }
