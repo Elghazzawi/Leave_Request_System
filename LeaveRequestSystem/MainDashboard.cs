@@ -1,6 +1,7 @@
 using System;
 using System.Data;
 using System.Drawing;
+using System.Net.Sockets;
 using System.Windows.Forms;
 
 namespace LeaveRequestSystem
@@ -9,6 +10,7 @@ namespace LeaveRequestSystem
     {
         private Employee currentEmployee;
         private BindingSource bsRequests = new BindingSource();
+        private readonly LeaveTcpClient _tcpClient = new LeaveTcpClient();
 
         public MainDashboard(Employee employee)
         {
@@ -19,7 +21,6 @@ namespace LeaveRequestSystem
             cmbEditLeaveType.Items.Add("Sick");
             cmbEditLeaveType.Items.Add("Unpaid");
 
-            // Initialize Data Binding between DataTable -> BindingSource -> Controls
             bsRequests.DataSource = CreateEmptySchema();
             dgvRequests.AutoGenerateColumns = false;
             dgvRequests.DataSource = bsRequests;
@@ -29,6 +30,11 @@ namespace LeaveRequestSystem
             txtEditDuration.DataBindings.Add("Text", bsRequests, "DurationDays", true, DataSourceUpdateMode.Never, "");
 
             bsRequests.CurrentChanged += BsRequests_CurrentChanged;
+
+            // Wire TCP Client events with thread-safe UI marshaling
+            _tcpClient.MessageReceived += AppendClientFeedThreadSafe;
+            _tcpClient.ConnectionStatusChanged += UpdateConnectionStatusThreadSafe;
+            _tcpClient.StatusUpdatePushed += HandleServerStatusPushThreadSafe;
 
             lblHeader.Text = $"Welcome back, {currentEmployee.Name}";
             RefreshList();
@@ -64,7 +70,6 @@ namespace LeaveRequestSystem
                 }
             }
 
-            // ExecuteScalar() database statistics
             int approvedDays = DatabaseHelper.GetApprovedDaysSum(currentEmployee.ID);
             int remainingBalance = DatabaseHelper.GetEmployeeLeaveBalance(currentEmployee.Name);
 
@@ -73,6 +78,146 @@ namespace LeaveRequestSystem
 
             UpdateEditBarState();
         }
+
+        // =========================================================================
+        // PART II: TCP CLIENT CONTROLS & THREAD-SAFE UI UPDATES
+        // =========================================================================
+
+        private async void btnConnect_Click(object sender, EventArgs e)
+        {
+            if (_tcpClient.IsConnected)
+            {
+                MessageBox.Show("You are already connected to the HR Server.",
+                                "Already Connected", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string host = txtClientIp.Text.Trim();
+            if (string.IsNullOrEmpty(host))
+            {
+                MessageBox.Show("Please enter the HR Server Address (e.g., 127.0.0.1).",
+                                "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (!int.TryParse(txtClientPort.Text.Trim(), out int port) || port < 1 || port > 65535)
+            {
+                MessageBox.Show("Please enter a valid Port Number between 1 and 65535.",
+                                "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                btnConnect.Enabled = false;
+                lblClientStatus.Text = "Connecting...";
+                lblClientStatus.ForeColor = Color.FromArgb(217, 119, 6);
+
+                await _tcpClient.ConnectAsync(host, port, currentEmployee.Name);
+            }
+            catch (SocketException sockEx)
+            {
+                MessageBox.Show($"Could not connect to HR Server at {host}:{port}.\nMake sure the Admin Server is started.\n\nDetails: {sockEx.Message}",
+                                "Connection Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnConnect.Enabled = true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Connection error:\n{ex.Message}",
+                                "Network Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnConnect.Enabled = true;
+            }
+        }
+
+        private void btnDisconnect_Click(object sender, EventArgs e)
+        {
+            _tcpClient.Disconnect();
+        }
+
+        private async void btnSendMessage_Click(object sender, EventArgs e)
+        {
+            if (!_tcpClient.IsConnected)
+            {
+                MessageBox.Show("Connect to the HR Server before sending a message.",
+                                "Not Connected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string text = txtClientMessage.Text.Trim();
+            if (string.IsNullOrEmpty(text))
+            {
+                MessageBox.Show("Please enter a message to send to HR.",
+                                "Validation Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                txtClientMessage.Clear();
+                AppendClientFeedThreadSafe($"[{DateTime.Now:HH:mm:ss}] You: {text}");
+                await _tcpClient.SendRawAsync($"MSG|{currentEmployee.Name}|{text}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to send message:\n{ex.Message}",
+                                "Transmission Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void AppendClientFeedThreadSafe(string entry)
+        {
+            if (lstClientMessages.IsDisposed) return;
+
+            if (lstClientMessages.InvokeRequired)
+            {
+                lstClientMessages.BeginInvoke(new Action<string>(AppendClientFeedThreadSafe), entry);
+                return;
+            }
+
+            lstClientMessages.Items.Add(entry);
+            lstClientMessages.TopIndex = lstClientMessages.Items.Count - 1;
+        }
+
+        private void UpdateConnectionStatusThreadSafe(string statusText)
+        {
+            if (lblClientStatus.IsDisposed) return;
+
+            if (lblClientStatus.InvokeRequired)
+            {
+                lblClientStatus.BeginInvoke(new Action<string>(UpdateConnectionStatusThreadSafe), statusText);
+                return;
+            }
+
+            lblClientStatus.Text = statusText;
+            bool isConnected = statusText.StartsWith("Connected", StringComparison.OrdinalIgnoreCase);
+
+            lblClientStatus.ForeColor = isConnected
+                ? Color.FromArgb(5, 150, 105)
+                : Color.FromArgb(225, 29, 72);
+
+            btnConnect.Enabled = !isConnected;
+            btnDisconnect.Enabled = isConnected;
+            txtClientIp.Enabled = !isConnected;
+            txtClientPort.Enabled = !isConnected;
+            btnSendMessage.Enabled = isConnected;
+        }
+
+        private void HandleServerStatusPushThreadSafe()
+        {
+            if (this.IsDisposed) return;
+
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(HandleServerStatusPushThreadSafe));
+                return;
+            }
+
+            RefreshList();
+        }
+
+        // =========================================================================
+        // EMPLOYEE CRUD OPERATIONS + AUTO TCP NOTIFICATION TO HR SERVER
+        // =========================================================================
 
         private void BsRequests_CurrentChanged(object? sender, EventArgs e)
         {
@@ -86,9 +231,7 @@ namespace LeaveRequestSystem
                 string status = rowView["Status"]?.ToString() ?? string.Empty;
                 bool isEditable = status.Equals("Under Review", StringComparison.OrdinalIgnoreCase);
 
-                lblEditHint.Text = isEditable
-                    ? "Editable (Under Review)"
-                    : $"Locked ({status})";
+                lblEditHint.Text = isEditable ? "Editable (Under Review)" : $"Locked ({status})";
                 lblEditHint.ForeColor = isEditable
                     ? Color.FromArgb(5, 150, 105)
                     : Color.FromArgb(100, 116, 139);
@@ -100,7 +243,7 @@ namespace LeaveRequestSystem
             }
         }
 
-        private void btnUpdateRequest_Click(object sender, EventArgs e)
+        private async void btnUpdateRequest_Click(object sender, EventArgs e)
         {
             if (bsRequests.Current is not DataRowView rowView)
             {
@@ -132,17 +275,23 @@ namespace LeaveRequestSystem
             }
 
             int requestId = Convert.ToInt32(rowView["RequestID"]);
-            int rowsAffected = DatabaseHelper.UpdatePendingRequest(requestId, cmbEditLeaveType.Text, newDays);
+            string leaveType = cmbEditLeaveType.Text;
+            int rowsAffected = DatabaseHelper.UpdatePendingRequest(requestId, leaveType, newDays);
 
             if (rowsAffected > 0)
             {
                 MessageBox.Show($"Request #{requestId} updated successfully ({rowsAffected} row affected).",
                                 "Updated", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 RefreshList();
+
+                if (_tcpClient.IsConnected)
+                {
+                    await _tcpClient.SendRawAsync($"REQ_UPDATED|{currentEmployee.Name}|Request #{requestId} -> {leaveType} ({newDays}d)");
+                }
             }
         }
 
-        private void btnDeleteRequest_Click(object sender, EventArgs e)
+        private async void btnDeleteRequest_Click(object sender, EventArgs e)
         {
             if (bsRequests.Current is not DataRowView rowView)
             {
@@ -174,6 +323,11 @@ namespace LeaveRequestSystem
                     MessageBox.Show($"Request #{requestId} deleted from database ({rowsAffected} row removed).",
                                     "Deleted", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     RefreshList();
+
+                    if (_tcpClient.IsConnected)
+                    {
+                        await _tcpClient.SendRawAsync($"REQ_UPDATED|{currentEmployee.Name}|Deleted Request #{requestId}");
+                    }
                 }
             }
         }
@@ -230,15 +384,26 @@ namespace LeaveRequestSystem
             }
         }
 
-        private void btnNewRequest_Click(object sender, EventArgs e)
+        private async void btnNewRequest_Click(object sender, EventArgs e)
         {
+            int countBefore = bsRequests.Count;
             NewRequestForm requestForm = new NewRequestForm(currentEmployee);
             requestForm.ShowDialog();
             RefreshList();
+
+            // If a new request was submitted and client is connected, notify HR Server over TCP
+            if (bsRequests.Count > countBefore && _tcpClient.IsConnected && bsRequests[0] is DataRowView latest)
+            {
+                string type = latest["LeaveType"]?.ToString() ?? "Leave";
+                int days = Convert.ToInt32(latest["DurationDays"]);
+                await _tcpClient.SendRawAsync($"REQ_SUBMITTED|{currentEmployee.Name}|{type} ({days} days)");
+            }
         }
 
         private void btnLogout_Click(object sender, EventArgs e)
         {
+            _tcpClient.Disconnect();
+
             LoginForm login = new LoginForm();
             login.Show();
             this.Hide();
@@ -246,6 +411,7 @@ namespace LeaveRequestSystem
 
         private void MainDashboard_FormClosed(object sender, FormClosedEventArgs e)
         {
+            _tcpClient.Disconnect();
             Application.Exit();
         }
     }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Windows.Forms;
 
 namespace LeaveRequestSystem
@@ -50,6 +51,27 @@ namespace LeaveRequestSystem
                                 "Authentication Failed",
                                 MessageBoxButtons.OK,
                                 MessageBoxIcon.Error);
+            }
+        }
+
+        private void btnLaunchNewInstance_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                string? exePath = Environment.ProcessPath;
+                if (!string.IsNullOrEmpty(exePath))
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = exePath,
+                        UseShellExecute = true
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not start another window:\n{ex.Message}",
+                                "Launch Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

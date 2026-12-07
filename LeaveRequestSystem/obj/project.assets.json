@@ -1693,11 +1693,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\University sheets\\Modern Development Tools\\LeaveRequestSystem GitHub Edition\\LeaveRequestSystem\\LeaveRequestSystem.csproj",
+      "projectUniqueName": "D:\\University sheets\\Modern Development Tools\\LeaveRequestSystem\\LeaveRequestSystem\\LeaveRequestSystem.csproj",
       "projectName": "LeaveRequestSystem",
-      "projectPath": "D:\\University sheets\\Modern Development Tools\\LeaveRequestSystem GitHub Edition\\LeaveRequestSystem\\LeaveRequestSystem.csproj",
+      "projectPath": "D:\\University sheets\\Modern Development Tools\\LeaveRequestSystem\\LeaveRequestSystem\\LeaveRequestSystem.csproj",
       "packagesPath": "C:\\Users\\Mahmo\\.nuget\\packages\\",
-      "outputPath": "D:\\University sheets\\Modern Development Tools\\LeaveRequestSystem GitHub Edition\\LeaveRequestSystem\\obj\\",
+      "outputPath": "D:\\University sheets\\Modern Development Tools\\LeaveRequestSystem\\LeaveRequestSystem\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

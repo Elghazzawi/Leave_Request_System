@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "ZN3E25uXR7w=",
+  "dgSpecHash": "b1auW7JIggw=",
   "success": true,
-  "projectFilePath": "D:\\University sheets\\Modern Development Tools\\LeaveRequestSystem GitHub Edition\\LeaveRequestSystem\\LeaveRequestSystem.csproj",
+  "projectFilePath": "D:\\University sheets\\Modern Development Tools\\LeaveRequestSystem\\LeaveRequestSystem\\LeaveRequestSystem.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Mahmo\\.nuget\\packages\\azure.core\\1.38.0\\azure.core.1.38.0.nupkg.sha512",
     "C:\\Users\\Mahmo\\.nuget\\packages\\azure.identity\\1.11.4\\azure.identity.1.11.4.nupkg.sha512",
